@@ -1,0 +1,29 @@
+{
+  "name": "@godigital/mk2",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24.22.0 <27",
+    "pnpm": ">=12.29.0 <13"
+  },
+  "scripts": {
+    "bootstrap": "corepack enable && corepack prepare pnpm@12.29.0 --activate && pnpm install",
+    "lint": "node scripts/lint-foundation.mjs",
+    "boundaries": "node scripts/check-boundaries.mjs",
+    "env:check": "node scripts/check-env.mjs",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "node --test tests/foundation/*.test.mjs && pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "check": "pnpm lint && pnpm boundaries && pnpm env:check && pnpm typecheck && pnpm test && pnpm build",
+    "infra:up": "docker compose --env-file infra/local/versions.env -f infra/local/docker-compose.yml up -d",
+    "infra:down": "docker compose --env-file infra/local/versions.env -f infra/local/docker-compose.yml down --remove-orphans",
+    "infra:status": "docker compose --env-file infra/local/versions.env -f infra/local/docker-compose.yml ps",
+    "infra:logs": "docker compose --env-file infra/local/versions.env -f infra/local/docker-compose.yml logs --tail=200"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

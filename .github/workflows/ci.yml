@@ -1,0 +1,28 @@
+name: mk2-ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "mk2/**"
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+          cache: "pnpm"
+      - run: corepack enable
+      - run: corepack prepare pnpm@12.29.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: Validate local compose
+        run: docker compose --env-file infra/local/versions.env -f infra/local/docker-compose.yml config >/dev/null

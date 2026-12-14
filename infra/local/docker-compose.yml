@@ -1,0 +1,98 @@
+name: godigital-mk2-local
+
+services:
+  mongo:
+    image: ${MONGO_IMAGE}
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports: ["27017:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - mongo-data:/data/db
+
+  mongo-init:
+    image: ${MONGO_IMAGE}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - bash
+      - -lc
+      - |
+        mongosh --host mongo:27017 --eval "try { rs.status() } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }"
+
+  temporal-postgres:
+    image: ${POSTGRES_IMAGE}
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal-local-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - temporal-pg:/var/lib/postgresql/data
+
+  temporal:
+    image: ${TEMPORAL_IMAGE}
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal-local-only
+      POSTGRES_SEEDS: temporal-postgres
+    ports: ["7233:7233"]
+
+  nats:
+    image: ${NATS_IMAGE}
+    command: ["-js", "-sd", "/data"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats-data:/data
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE}
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-local-only
+    ports: ["8080:8080"]
+    volumes:
+      - ./keycloak-realm.json:/opt/keycloak/data/import/godigital-realm.json:ro
+
+  object-store:
+    image: ${MINIO_IMAGE}
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: godigital
+      MINIO_ROOT_PASSWORD: godigital-local-only
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - object-data:/data
+
+  otel:
+    image: ${OTEL_IMAGE}
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+
+volumes:
+  mongo-data:
+  temporal-pg:
+  nats-data:
+  object-data:
